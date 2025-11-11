@@ -1,0 +1,173 @@
+import tkinter as tk
+from tkinter import ttk, messagebox
+from bisect import bisect_left
+import psycopg2
+
+# ==============================
+# Algorithm Implementations
+# ==============================
+
+def merge_sort(arr, key):
+    if len(arr) > 1:
+        mid = len(arr)//2
+        L = arr[:mid]
+        R = arr[mid:]
+
+        merge_sort(L, key)
+        merge_sort(R, key)
+
+        i = j = k = 0
+        while i < len(L) and j < len(R):
+            if L[i][key] <= R[j][key]:
+                arr[k] = L[i]
+                i += 1
+            else:
+                arr[k] = R[j]
+                j += 1
+            k += 1
+        while i < len(L):
+            arr[k] = L[i]
+            i += 1
+            k += 1
+        while j < len(R):
+            arr[k] = R[j]
+            j += 1
+            k += 1
+
+def linear_search(students, key, value):
+    result = []
+    for student in students:
+        if str(student[key]).lower() == str(value).lower():
+            result.append(student)
+    return result
+
+def binary_search(students, key, value):
+    students_sorted = sorted(students, key=lambda x: x[key])
+    values = [student[key] for student in students_sorted]
+    index = bisect_left(values, value)
+    if index != len(values) and values[index] == value:
+        return students_sorted[index]
+    return None
+
+# ==============================
+# Tkinter UI
+# ==============================
+
+class StudentManagementApp:
+    def __init__(self, root):
+        self.root = root
+        self.root.title("Student Management System (DAA Concepts)")
+        self.root.geometry("800x500")
+        self.root.configure(bg="#e8f0fe")
+        
+        self.students = []
+
+        # ====== Input Frame ======
+        input_frame = tk.Frame(root, bg="#e8f0fe", pady=10)
+        input_frame.pack()
+
+        tk.Label(input_frame, text="ID:", bg="#e8f0fe").grid(row=0, column=0, padx=5)
+        tk.Label(input_frame, text="Name:", bg="#e8f0fe").grid(row=0, column=2, padx=5)
+        tk.Label(input_frame, text="Age:", bg="#e8f0fe").grid(row=1, column=0, padx=5)
+        tk.Label(input_frame, text="GPA:", bg="#e8f0fe").grid(row=1, column=2, padx=5)
+
+        self.id_entry = tk.Entry(input_frame)
+        self.name_entry = tk.Entry(input_frame)
+        self.age_entry = tk.Entry(input_frame)
+        self.gpa_entry = tk.Entry(input_frame)
+
+        self.id_entry.grid(row=0, column=1)
+        self.name_entry.grid(row=0, column=3)
+        self.age_entry.grid(row=1, column=1)
+        self.gpa_entry.grid(row=1, column=3)
+
+        # ====== Buttons ======
+        btn_frame = tk.Frame(root, bg="#e8f0fe")
+        btn_frame.pack(pady=10)
+
+        ttk.Button(btn_frame, text="Add Student", command=self.add_student).grid(row=0, column=0, padx=5)
+        ttk.Button(btn_frame, text="Delete Student", command=self.delete_student).grid(row=0, column=1, padx=5)
+        ttk.Button(btn_frame, text="Search Student", command=self.search_student).grid(row=0, column=2, padx=5)
+        ttk.Button(btn_frame, text="Sort Students", command=self.sort_students).grid(row=0, column=3, padx=5)
+        ttk.Button(btn_frame, text="Show All", command=self.display_students).grid(row=0, column=4, padx=5)
+
+        # ====== Search Options ======
+        tk.Label(root, text="Search/Sort Key:", bg="#e8f0fe").pack()
+        self.key_choice = ttk.Combobox(root, values=["ID", "Name", "Age", "GPA"], state="readonly")
+        self.key_choice.current(0)
+        self.key_choice.pack(pady=5)
+
+        # ====== Table ======
+        self.tree = ttk.Treeview(root, columns=("ID", "Name", "Age", "GPA"), show="headings")
+        for col in ("ID", "Name", "Age", "GPA"):
+            self.tree.heading(col, text=col)
+            self.tree.column(col, width=120)
+        self.tree.pack(expand=True, fill="both", pady=10)
+
+    # ==========================
+    # Functionalities
+    # ==========================
+
+    def add_student(self):
+        try:
+            id_ = self.id_entry.get().strip()
+            name = self.name_entry.get().strip()
+            age = int(self.age_entry.get())
+            gpa = float(self.gpa_entry.get())
+            if not id_ or not name:
+                raise ValueError("ID and Name cannot be empty!")
+            self.students.append({"ID": id_, "Name": name, "Age": age, "GPA": gpa})
+            messagebox.showinfo("Success", "Student added successfully!")
+            self.clear_inputs()
+            self.display_students()
+        except Exception as e:
+            messagebox.showerror("Error", f"Invalid input: {e}")
+
+    def delete_student(self):
+        selected = self.tree.selection()
+        if not selected:
+            messagebox.showwarning("Warning", "Please select a student to delete.")
+            return
+        item = self.tree.item(selected[0])['values']
+        self.students = [s for s in self.students if s["ID"] != item[0]]
+        messagebox.showinfo("Deleted", f"Student {item[1]} deleted.")
+        self.display_students()
+
+    def search_student(self):
+        key = self.key_choice.get()
+        value = tk.simpledialog.askstring("Search", f"Enter {key} to search:")
+        if not value:
+            return
+        results = linear_search(self.students, key, value)
+        self.display_students(results)
+        if not results:
+            messagebox.showinfo("Result", "No matching student found.")
+
+    def sort_students(self):
+        key = self.key_choice.get()
+        merge_sort(self.students, key)
+        self.display_students()
+        messagebox.showinfo("Sorted", f"Students sorted by {key}.")
+
+    def display_students(self, custom_list=None):
+        for row in self.tree.get_children():
+            self.tree.delete(row)
+        data = custom_list if custom_list else self.students
+        for s in data:
+            self.tree.insert("", "end", values=(s["ID"], s["Name"], s["Age"], s["GPA"]))
+
+    def clear_inputs(self):
+        self.id_entry.delete(0, tk.END)
+        self.name_entry.delete(0, tk.END)
+        self.age_entry.delete(0, tk.END)
+        self.gpa_entry.delete(0, tk.END)
+
+
+# ==============================
+# MAIN PROGRAM
+# ==============================
+
+if __name__ == "__main__":
+    root = tk.Tk()
+    app = StudentManagementApp(root)
+    root.mainloop()
